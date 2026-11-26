@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gérer ma liste de Noël</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✏️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/common.js"></script>
+</head>
+<body>
+<header class="admin">
+  <div class="wrap top">
+    <div>
+      <h1>Ma liste <span>✦</span></h1>
+      <p class="sub">Ajoute tes idées de cadeaux. Les invités les voient sur la page publique.</p>
+    </div>
+    <div class="who"><a href="/" target="_blank">Page des invités ↗</a><button id="copyLink">copier le lien</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel">
+    <h2>Ajouter un cadeau</h2>
+    <div class="row">
+      <input class="grow" id="url" type="url" placeholder="Colle le lien d'un produit">
+      <button class="btn" id="fetchBtn">Récupérer</button>
+    </div>
+    <div style="margin-top:8px"><button class="link" id="manualBtn">ou ajouter sans lien</button></div>
+    <div class="msg" id="msg"></div>
+
+    <div class="preview" id="preview">
+      <div class="ph" id="ph"></div>
+      <div class="fields">
+        <label>Nom du cadeau<input id="fTitle"></label>
+        <label>Prix<input id="fPrice" placeholder="ex. 29,99 €"></label>
+        <label>Lien de l'image <span style="font-weight:400">(clic droit sur la photo du produit → « Copier l'adresse de l'image »)</span><input id="fImage" placeholder="https://…"></label>
+        <div class="row">
+          <button class="btn red" id="addBtn">Ajouter à la liste</button>
+          <button class="btn ghost" id="cancelBtn">Annuler</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <details id="bmBox">
+      <summary>🔖 Le site bloque (Carrefour, Cloudflare…) ? Utilise le bouton « Ajouter à ma liste »</summary>
+      <p class="hint" style="margin-top:12px">Ce bouton se met dans ta barre de favoris. Quand tu es sur la page d'un produit, tu cliques dessus : il lit l'image, le titre et le prix <b>directement dans ton navigateur</b>, donc aucun site ne peut le bloquer.</p>
+      <a class="bm" id="bm" href="#" onclick="event.preventDefault();toast('Glisse ce bouton dans ta barre de favoris');">➕ Ajouter à ma liste</a>
+      <ol>
+        <li>Affiche la barre de favoris (Chrome : <b>⌘ + Maj + B</b> · Safari : <b>⌘ + Maj + B</b>).</li>
+        <li><b>Glisse</b> le bouton doré ci-dessus dans cette barre.</li>
+        <li>Va sur la page d'un produit (Carrefour, Amazon…) et clique sur le favori « ➕ Ajouter à ma liste ».</li>
+        <li>Cette page s'ouvre avec les infos déjà remplies : il reste à cliquer « Ajouter à la liste ».</li>
+      </ol>
+    </details>
+  </section>
+
+  <div class="bar">
+    <h2 style="margin:0">Cadeaux dans la liste</h2>
+    <label class="toggle"><input type="checkbox" id="spoil"> Voir ce qui est déjà acheté (spoiler !)</label>
+  </div>
+  <section class="grid" id="grid"><div class="empty">Chargement…</div></section>
+</main>
+
+<dialog id="codeDlg">
+  <h2>Code de gestion 🔒</h2>
+  <p>Entre le code défini dans Vercel (variable ADMIN_CODE). Il ne sera demandé qu'une fois sur cet appareil.</p>
+  <input id="codeInput" type="password" placeholder="Code">
+  <div class="msg" id="codeMsg"></div>
+  <button class="btn" id="codeOk" style="width:100%">Valider</button>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+let db, gifts = [], code = '';
+try { code = localStorage.getItem('noel-admin') || ''; } catch {}
+
+// ---------- API protégée ----------
+async function api(action, payload = {}) {
+  const r = await fetch('/api/admin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-code': code },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { askCode('Code incorrect.'); throw new Error('code'); }
+  if (!r.ok) throw new Error(d.error || 'Erreur serveur');
+  return d;
+}
+function askCode(err = '') {
+  $('codeMsg').textContent = err; $('codeInput').value = '';
+  if (!$('codeDlg').open) $('codeDlg').showModal();
+  $('codeInput').focus();
+}
+$('codeOk').onclick = async () => {
+  code = $('codeInput').value.trim();
+  try { await api('check'); } catch { return; }
+  try { localStorage.setItem('noel-admin', code); } catch {}
+  $('codeDlg').close(); toast('Bienvenue 🎄');
+};
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeOk').click(); });
+$('codeDlg').addEventListener('cancel', e => e.preventDefault());
+
+// ---------- Formulaire ----------
+function fmtPrice(p, cur) {
+  p = String(p ?? '').trim();
+  if (!p) return '';
+  if (/^\d+([.,]\d+)?$/.test(p)) {
+    const n = parseFloat(p.replace(',', '.'));
+    try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: (cur || 'EUR').toUpperCase() }).format(n); }
+    catch { return n.toFixed(2).replace('.', ',') + ' €'; }
+  }
+  return p.replace(/\s+/g, ' ');
+}
+function showPreview(d = {}) {
+  $('fTitle').value = d.title || '';
+  $('fPrice').value = d.price || '';
+  $('fImage').value = d.image || '';
+  updatePh();
+  $('preview').classList.add('on');
+  $(d.title ? (d.price ? 'addBtn' : 'fPrice') : 'fTitle').focus();
+}
+function updatePh() {
+  const u = safeUrl($('fImage').value.trim());
+  $('ph').style.backgroundImage = u ? `url("${u.replace(/"/g, '%22')}")` : '';
+}
+$('fImage').addEventListener('input', updatePh);
+function resetAdd() { $('preview').classList.remove('on'); $('url').value = ''; $('msg').textContent = ''; }
+$('cancelBtn').onclick = resetAdd;
+$('manualBtn').onclick = () => { $('msg').textContent = ''; showPreview(); };
+
+$('fetchBtn').onclick = async () => {
+  const url = $('url').value.trim();
+  if (!/^https?:\/\//i.test(url)) { $('msg').textContent = 'Colle un lien qui commence par http(s)://'; return; }
+  $('fetchBtn').disabled = true; $('fetchBtn').textContent = 'Lecture…'; $('msg').textContent = '';
+  try {
+    const r = await fetch('/api/preview?url=' + encodeURIComponent(url));
+    const d = await r.json();
+    if (d.blocked || !r.ok) {
+      $('msg').innerHTML = "Ce site bloque la lecture automatique. Remplis à la main, ou utilise le bouton <b>« Ajouter à ma liste »</b> ci-dessous 👇";
+      $('bmBox').open = true;
+    } else if (!d.price || !d.image) {
+      $('msg').textContent = "Certaines infos n'ont pas été trouvées, complète-les si besoin.";
+    }
+    showPreview(d.blocked ? {} : d);
+  } catch {
+    $('msg').textContent = 'Le site ne répond pas, remplis les infos à la main.'; showPreview();
+  }
+  $('fetchBtn').disabled = false; $('fetchBtn').textContent = 'Récupérer';
+};
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('fetchBtn').click(); });
+
+$('addBtn').onclick = async () => {
+  const title = $('fTitle').value.trim();
+  if (!title) { $('msg').textContent = 'Il faut au moins un nom de cadeau.'; return; }
+  $('addBtn').disabled = true;
+  try {
+    await api('add', { gift: {
+      url: safeUrl($('url').value.trim()) || null,
+      title, price: $('fPrice').value.trim() || null,
+      image: safeUrl($('fImage').value.trim()) || null,
+    }});
+    resetAdd(); toast('Cadeau ajouté 🎁'); load();
+  } catch (e) { if (e.message !== 'code') $('msg').textContent = 'Erreur : ' + e.message; }
+  $('addBtn').disabled = false;
+};
+
+async function del(id) {
+  if (!confirm('Supprimer ce cadeau de la liste ?')) return;
+  try { await api('delete', { id }); toast('Cadeau supprimé'); load(); }
+  catch (e) { if (e.message !== 'code') toast('Erreur : ' + e.message); }
+}
+
+// ---------- Bouton favori (bookmarklet) ----------
+// Ce code s'exécute sur la page du produit, dans le navigateur de l'utilisateur.
+function bookmarklet() {
+  var q = function (s) { return document.querySelector(s); };
+  var m = function (n) {
+    var e = q('meta[property="' + n + '"]') || q('meta[name="' + n + '"]') || q('meta[itemprop="' + n + '"]');
+    return e ? e.getAttribute('content') : null;
+  };
+  var find = function (o) {
+    if (!o || typeof o !== 'object') return null;
+    if (Array.isArray(o)) { for (var k = 0; k < o.length; k++) { var r = find(o[k]); if (r) return r; } return null; }
+    var ty = [].concat(o['@type'] || []);
+    if (ty.some(function (x) { return /product/i.test(x); })) return o;
+    return find(o['@graph']) || find(o.mainEntity) || find(o.itemListElement) || find(o.item);
+  };
+  var t, i, p, c;
+  document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+    if (t) return;
+    try {
+      var P = find(JSON.parse(s.textContent));
+      if (P) {
+        t = P.name;
+        var im = [].concat(P.image || [])[0]; i = im && (im.url || im);
+        var o = [].concat(P.offers || [])[0] || {};
+        p = o.price != null ? o.price : (o.lowPrice != null ? o.lowPrice : (o.priceSpecification || {}).price);
+        c = o.priceCurrency;
+      }
+    } catch (e) {}
+  });
+  t = t || m('og:title') || (q('#productTitle') || {}).textContent || (q('h1') || {}).textContent || document.title;
+  i = i || m('og:image') || m('twitter:image') || (q('#landingImage') || {}).src;
+  if (p == null) { p = m('product:price:amount') || m('og:price:amount') || m('price'); c = c || m('product:price:currency') || m('og:price:currency') || m('priceCurrency'); }
+  if (p == null) { var e = q('.a-price .a-offscreen') || q('[itemprop=price]') || q('[data-testid*=price]') || q('[class*=product-price]') || q('[class*=Price]'); if (e) p = e.getAttribute('content') || e.textContent; }
+  try { if (i) i = new URL(i, location.href).href; } catch (e) {}
+  var d = { url: location.href.split('#')[0], title: String(t || '').replace(/\s+/g, ' ').trim().slice(0, 300), image: i || '', price: p == null ? '' : String(p).replace(/\s+/g, ' ').trim().slice(0, 40), currency: c || '' };
+  window.open('__ORIGIN__/admin.html#add=' + encodeURIComponent(JSON.stringify(d)), '_blank');
+}
+$('bm').href = 'javascript:' + encodeURIComponent('(' + bookmarklet.toString().replace('__ORIGIN__', location.origin) + ')()');
+
+function readHash() {
+  const m = location.hash.match(/^#add=(.+)$/);
+  if (!m) return;
+  try {
+    const d = JSON.parse(decodeURIComponent(m[1]));
+    $('url').value = safeUrl(d.url);
+    showPreview({ title: d.title, image: safeUrl(d.image), price: fmtPrice(d.price, d.currency) });
+    $('msg').textContent = d.price ? '' : "Prix non trouvé, ajoute-le à la main.";
+    history.replaceState(null, '', location.pathname);
+    window.scrollTo(0, 0);
+  } catch {}
+}
+window.addEventListener('hashchange', readHash);
+
+// ---------- Liste ----------
+function render() {
+  const spoil = $('spoil').checked;
+  if (!gifts.length) { $('grid').innerHTML = `<div class="empty">Aucun cadeau pour l'instant. Ajoute ton premier lien ci-dessus !</div>`; return; }
+  $('grid').innerHTML = gifts.map(g => `
+    <article class="card ${spoil && g.bought_by ? 'is-bought' : ''}">
+      ${imageBlock(g)}
+      <div class="body">
+        <div class="title">${esc(g.title)}</div>
+        <div class="foot"><span class="price">${esc(g.price || '')}</span>${siteLink(g)}</div>
+        ${spoil && g.bought_by ? `<div class="bought">✓ Acheté par ${esc(g.bought_by)}</div>` : ''}
+        <div class="actions"><button class="link" onclick="del('${g.id}')">Supprimer</button></div>
+      </div>
+    </article>`).join('');
+}
+$('spoil').onchange = render;
+
+async function load() {
+  const { data, error } = await db.from('gifts').select('*').order('created_at', { ascending: true });
+  if (error) { $('grid').innerHTML = `<div class="empty">Erreur : ${esc(error.message)}</div>`; return; }
+  gifts = data; render();
+}
+
+$('copyLink').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.origin + '/'); toast('Lien des invités copié 📋'); }
+  catch { prompt('Lien à envoyer aux invités :', location.origin + '/'); }
+};
+
+(async () => {
+  readHash();
+  if (!code) askCode();
+  else api('check').catch(() => {});
+  try { db = await connectDb(); }
+  catch { $('grid').innerHTML = `<div class="empty">Site pas encore configuré (voir le README).</div>`; return; }
+  await load();
+  db.channel('gifts-admin').on('postgres_changes', { event: '*', schema: 'public', table: 'gifts' }, load).subscribe();
+})();
+</script>
+</body>
+</html>

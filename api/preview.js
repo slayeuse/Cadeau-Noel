@@ -133,6 +133,31 @@ function extract(html, pageUrl) {
   return { title: title.slice(0, 300) || null, image: image || null, price: price || null };
 }
 
+// Pages de protection anti-robots (Cloudflare, Akamai, DataDome…)
+const BLOCK_RE = /just a moment|un instant|attention required|access denied|acc[eè]s refus|pardon our interruption|robot check|are you a robot|captcha|verify you are human|v[ée]rification|security check|forbidden|blocked|bot detection|datadome|cloudflare|please enable (js|javascript)|enable cookies|request unsuccessful|service unavailable/i;
+
+function looksBlocked(status, html, data) {
+  if (status === 403 || status === 429 || status === 503) return true;
+  if (/cf-browser-verification|challenge-platform|_cf_chl|captcha-delivery|geo\.captcha|px-captcha|perimeterx/i.test(html.slice(0, 200000))) return true;
+  if (!data.title || BLOCK_RE.test(data.title)) return true;
+  return false;
+}
+
+// Service de secours : Microlink lit la page avec un vrai navigateur (50 lectures / jour gratuites)
+async function viaMicrolink(url) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url), { signal: ctrl.signal });
+    clearTimeout(timer);
+    const j = await r.json();
+    if (j.status !== 'success' || !j.data) return null;
+    const title = j.data.title && !BLOCK_RE.test(j.data.title) ? decodeEntities(j.data.title) : null;
+    if (!title) return null;
+    return { title, image: j.data.image?.url || null, price: null };
+  } catch { return null; }
+}
+
 function isPrivateHost(host) {
   return /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1\]?$)/i.test(host) ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.endsWith('.local') || host.endsWith('.internal');
@@ -149,9 +174,10 @@ async function handler(req, res) {
     return res.status(400).json({ error: 'Lien invalide' });
   }
 
+  let data = null;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     const r = await fetch(target.href, {
       signal: ctrl.signal,
       redirect: 'follow',
@@ -173,11 +199,13 @@ async function handler(req, res) {
       if (size > MAX_BYTES) { reader.cancel(); break; }
     }
     const html = Buffer.concat(chunks).toString('utf8');
-    const data = extract(html, r.url || target.href);
-    return res.status(200).json({ url: target.href, ...data, partial: !data.title || !data.price });
-  } catch (e) {
-    return res.status(502).json({ error: "Impossible de lire ce site (il bloque peut-être les robots). Remplis les infos à la main." });
-  }
+    const d = extract(html, r.url || target.href);
+    if (!looksBlocked(r.status, html, d)) data = d;
+  } catch { /* site injoignable : on tente le secours */ }
+
+  if (!data) data = await viaMicrolink(target.href);
+  if (!data) return res.status(200).json({ url: target.href, blocked: true });
+  return res.status(200).json({ url: target.href, ...data, blocked: false });
 }
 
 module.exports = handler;

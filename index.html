@@ -7,299 +7,95 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-  :root{
-    --paper:#f7f1e6; --card:#fffdf8; --ink:#1f2a24; --muted:#6c7369;
-    --fir:#1f4d3a; --fir-2:#2d6a50; --berry:#b3263a; --gold:#c9973f;
-    --line:#e6dccb; --radius:16px;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);
-    background-image:radial-gradient(circle at 1px 1px,rgba(31,77,58,.07) 1px,transparent 0);background-size:22px 22px;}
-  header{background:var(--fir);color:#fbf6ec;padding:28px 20px 70px;position:relative;overflow:hidden}
-  header::after{content:"";position:absolute;inset:auto 0 -1px 0;height:40px;background:var(--paper);
-    clip-path:polygon(0 100%,0 40%,5% 70%,10% 35%,15% 65%,20% 30%,25% 60%,30% 35%,35% 70%,40% 40%,45% 65%,50% 30%,55% 60%,60% 35%,65% 70%,70% 40%,75% 65%,80% 30%,85% 60%,90% 35%,95% 70%,100% 40%,100% 100%)}
-  .wrap{max-width:1100px;margin:0 auto}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-  h1{font-family:Fraunces,serif;font-weight:700;font-size:clamp(30px,5vw,46px);margin:0;letter-spacing:-.5px}
-  h1 span{color:var(--gold)}
-  .sub{opacity:.8;margin:6px 0 0}
-  .who{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);padding:8px 14px;border-radius:999px;font-size:14px}
-  .who button{background:none;border:0;color:var(--gold);cursor:pointer;font:inherit;text-decoration:underline;padding:0 0 0 6px}
-
-  main{padding:0 20px 60px;margin-top:-40px;position:relative}
-  .add{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 10px 30px -18px rgba(31,42,36,.4)}
-  .row{display:flex;gap:10px;flex-wrap:wrap}
-  input,select{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
-  input:focus{outline:2px solid var(--fir-2);outline-offset:1px;border-color:transparent}
-  .row .grow{flex:1 1 260px}
-  .btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;background:var(--fir);color:#fff;white-space:nowrap}
-  .btn:hover{background:var(--fir-2)}
-  .btn.red{background:var(--berry)} .btn.red:hover{background:#951d30}
-  .btn.ghost{background:transparent;color:var(--fir);border:1px solid var(--line)}
-  .btn:disabled{opacity:.55;cursor:wait}
-  .link{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline;padding:0}
-  .preview{display:none;margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);gap:16px}
-  .preview.on{display:grid;grid-template-columns:140px 1fr}
-  .preview .ph{width:140px;height:140px;border-radius:12px;background:#f1eadc center/contain no-repeat;border:1px solid var(--line)}
-  .preview .fields{display:grid;gap:10px}
-  .preview label{font-size:13px;color:var(--muted);display:grid;gap:4px}
-  .msg{font-size:14px;color:var(--berry);margin-top:8px;min-height:1em}
-
-  .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:28px 0 16px}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap}
-  .tab{font:inherit;font-size:14px;font-weight:500;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink)}
-  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .toggle{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer}
-  .stats{font-size:14px;color:var(--muted)}
-
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;transition:transform .15s}
-  .card:hover{transform:translateY(-2px)}
-  .img{aspect-ratio:1/1;background:#fff center/contain no-repeat;border-bottom:1px solid var(--line);position:relative;display:block}
-  .img.none{background:#f1eadc;display:grid;place-items:center;font-size:48px}
-  .tag{position:absolute;top:10px;left:10px;background:var(--fir);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
-  .body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
-  .title{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .price{font-family:Fraunces,serif;font-weight:700;font-size:20px;color:var(--fir)}
-  .meta{font-size:12px;color:var(--muted)}
-  .actions{margin-top:auto;display:flex;flex-direction:column;gap:8px}
-  .actions .btn{width:100%}
-  .bought{background:#eef4ef;border:1px solid #cfe0d4;color:var(--fir);font-weight:700;font-size:14px;padding:10px 12px;border-radius:10px;text-align:center}
-  .secret{background:#fbf3e2;border:1px solid #efdcb4;color:#8a6420;font-size:13px;padding:10px 12px;border-radius:10px;text-align:center}
-  .card.is-bought .img{filter:grayscale(.7) opacity(.65)}
-  .card.is-bought .img::after{content:"ACHETÉ";position:absolute;inset:auto 0 42% 0;text-align:center;font-family:Fraunces,serif;font-weight:700;font-size:26px;color:var(--berry);letter-spacing:3px;transform:rotate(-12deg)}
-  .foot{display:flex;justify-content:space-between;align-items:center}
-  .empty{text-align:center;padding:50px 20px;color:var(--muted);grid-column:1/-1}
-
-  dialog{border:0;border-radius:18px;padding:28px;max-width:380px;width:calc(100% - 40px);background:var(--card)}
-  dialog::backdrop{background:rgba(31,42,36,.55)}
-  dialog h2{font-family:Fraunces,serif;margin:0 0 6px}
-  dialog p{color:var(--muted);margin:0 0 16px}
-  dialog input{width:100%;margin-bottom:12px}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;transition:transform .25s;z-index:10;font-size:14px}
-  .toast.on{transform:translateX(-50%) translateY(0)}
-  @media (max-width:560px){.preview.on{grid-template-columns:1fr}.preview .ph{width:100%;height:180px}}
-</style>
+<script src="/common.js"></script>
 </head>
 <body>
 <header>
   <div class="wrap top">
     <div>
       <h1>Liste de Noël <span>✦</span></h1>
-      <p class="sub">Colle un lien, on s'occupe du reste. Marque ce que tu achètes pour éviter les doublons.</p>
+      <p class="sub">Choisis un cadeau et clique sur « Je l'achète » pour éviter les doublons.</p>
     </div>
     <div class="who" id="who"></div>
   </div>
 </header>
 
 <main class="wrap">
-  <section class="add">
-    <div class="row">
-      <input class="grow" id="url" type="url" placeholder="Colle le lien d'un produit (Amazon, Fnac, Decathlon…)">
-      <button class="btn" id="fetchBtn">Récupérer</button>
-    </div>
-    <div style="margin-top:8px"><button class="link" id="manualBtn">ou ajouter sans lien</button></div>
-    <div class="msg" id="msg"></div>
-
-    <div class="preview" id="preview">
-      <div class="ph" id="ph"></div>
-      <div class="fields">
-        <label>Nom du cadeau<input id="fTitle" required></label>
-        <div class="row">
-          <label style="flex:1 1 120px">Prix<input id="fPrice" placeholder="ex. 29,99 €"></label>
-          <label style="flex:1 1 160px">Pour qui ?<input id="fFor" list="names" required></label>
-        </div>
-        <label>Lien de l'image<input id="fImage" placeholder="https://…"></label>
-        <div class="row">
-          <button class="btn red" id="addBtn">Ajouter à la liste</button>
-          <button class="btn ghost" id="cancelBtn">Annuler</button>
-        </div>
-      </div>
-    </div>
-    <datalist id="names"></datalist>
-  </section>
-
-  <div class="bar">
-    <div class="tabs" id="tabs"></div>
-    <div class="row" style="align-items:center;gap:16px">
-      <span class="stats" id="stats"></span>
-      <label class="toggle"><input type="checkbox" id="hideBought"> Masquer les achetés</label>
-    </div>
+  <div class="bar" style="margin-top:56px">
+    <span class="stats" id="stats"></span>
+    <label class="toggle"><input type="checkbox" id="hideBought"> Masquer les cadeaux déjà achetés</label>
   </div>
-
   <section class="grid" id="grid"><div class="empty">Chargement…</div></section>
 </main>
 
 <dialog id="nameDlg">
   <h2>Qui es-tu ? 🎄</h2>
-  <p>Ton prénom sert à savoir qui achète quoi. Les cadeaux qui sont <b>pour toi</b> restent une surprise : tu ne verras pas s'ils sont achetés.</p>
+  <p>Ton prénom s'affiche sur les cadeaux que tu achètes, pour que les autres sachent qu'ils sont pris.</p>
   <input id="nameInput" placeholder="Ton prénom" autocomplete="given-name">
   <button class="btn" id="nameOk" style="width:100%">C'est parti</button>
 </dialog>
-
 <div class="toast" id="toast"></div>
 
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const same = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
-const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
-
-let db, gifts = [], filter = 'Tous';
-let me = '';
+let db, gifts = [], me = '', pending = null;
 try { me = localStorage.getItem('noel-name') || ''; } catch {}
 
-function toast(t) {
-  const el = $('toast'); el.textContent = t; el.classList.add('on');
-  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600);
-}
-
-function askName() {
+function askName(then) {
+  pending = then || null;
   $('nameInput').value = me;
-  $('nameDlg').showModal();
-  $('nameInput').focus();
+  $('nameDlg').showModal(); $('nameInput').focus();
 }
 $('nameOk').onclick = () => {
   const v = $('nameInput').value.trim();
   if (!v) return;
   me = v.charAt(0).toUpperCase() + v.slice(1);
   try { localStorage.setItem('noel-name', me); } catch {}
-  $('nameDlg').close();
-  renderWho(); render();
+  $('nameDlg').close(); renderWho(); render();
+  if (pending) { const f = pending; pending = null; f(); }
 };
 $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('nameOk').click(); });
-$('nameDlg').addEventListener('cancel', e => { if (!me) e.preventDefault(); });
 
 function renderWho() {
-  $('who').innerHTML = me ? `Connecté·e : <b>${esc(me)}</b><button id="chg">changer</button>` : '';
-  if (me) $('chg').onclick = askName;
+  $('who').innerHTML = me ? `Bonjour <b>${esc(me)}</b><button id="chg">changer</button>` : '';
+  if (me) $('chg').onclick = () => askName();
 }
 
-// ---------- Ajout ----------
-function showPreview(d = {}) {
-  $('fTitle').value = d.title || '';
-  $('fPrice').value = d.price || '';
-  $('fImage').value = d.image || '';
-  $('fFor').value = (filter !== 'Tous' ? filter : me) || '';
-  updatePh();
-  $('preview').classList.add('on');
-  $('fTitle').focus();
-}
-function updatePh() {
-  const u = safeUrl($('fImage').value.trim());
-  $('ph').style.backgroundImage = u ? `url("${u.replace(/"/g, '%22')}")` : '';
-}
-$('fImage').addEventListener('input', updatePh);
-
-function resetAdd() {
-  $('preview').classList.remove('on');
-  $('url').value = ''; $('msg').textContent = '';
-}
-$('cancelBtn').onclick = resetAdd;
-$('manualBtn').onclick = () => { $('msg').textContent = ''; showPreview(); };
-
-$('fetchBtn').onclick = async () => {
-  const url = $('url').value.trim();
-  if (!/^https?:\/\//i.test(url)) { $('msg').textContent = 'Colle un lien qui commence par http(s)://'; return; }
-  $('fetchBtn').disabled = true; $('fetchBtn').textContent = 'Lecture…'; $('msg').textContent = '';
-  try {
-    const r = await fetch('/api/preview?url=' + encodeURIComponent(url));
-    const d = await r.json();
-    if (!r.ok) { $('msg').textContent = d.error || 'Erreur'; showPreview(); }
-    else {
-      showPreview(d);
-      if (d.partial) $('msg').textContent = "Certaines infos n'ont pas été trouvées, complète-les si besoin.";
-    }
-  } catch {
-    $('msg').textContent = 'Le site ne répond pas, remplis les infos à la main.';
-    showPreview();
-  }
-  $('fetchBtn').disabled = false; $('fetchBtn').textContent = 'Récupérer';
-};
-$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('fetchBtn').click(); });
-
-$('addBtn').onclick = async () => {
-  const title = $('fTitle').value.trim(), forWhom = $('fFor').value.trim();
-  if (!title || !forWhom) { $('msg').textContent = 'Il faut au moins un nom de cadeau et pour qui il est.'; return; }
-  $('addBtn').disabled = true;
-  const { error } = await db.from('gifts').insert({
-    url: safeUrl($('url').value.trim()) || null,
-    title, price: $('fPrice').value.trim() || null,
-    image: safeUrl($('fImage').value.trim()) || null,
-    for_whom: forWhom.charAt(0).toUpperCase() + forWhom.slice(1),
-    added_by: me,
-  });
-  $('addBtn').disabled = false;
-  if (error) { $('msg').textContent = 'Erreur : ' + error.message; return; }
-  resetAdd(); toast('Cadeau ajouté 🎁'); load();
-};
-
-// ---------- Actions ----------
 async function buy(id) {
+  if (!me) return askName(() => buy(id));     // prénom demandé seulement au 1er achat
   const { data, error } = await db.from('gifts')
     .update({ bought_by: me, bought_at: new Date().toISOString() })
     .eq('id', id).is('bought_by', null).select();
   if (error) return toast('Erreur : ' + error.message);
-  if (!data.length) toast("Trop tard, quelqu'un vient de l'acheter !");
-  else toast('Noté, c\'est toi qui l\'achètes ✓');
+  toast(data.length ? 'Noté, c\'est toi qui l\'achètes ✓' : "Trop tard, quelqu'un vient de l'acheter !");
   load();
 }
 async function unbuy(id) {
+  if (!confirm('Annuler ton achat ? Le cadeau redeviendra disponible.')) return;
   await db.from('gifts').update({ bought_by: null, bought_at: null }).eq('id', id);
   toast('Achat annulé'); load();
 }
-async function del(id) {
-  if (!confirm('Supprimer ce cadeau de la liste ?')) return;
-  await db.from('gifts').delete().eq('id', id);
-  toast('Cadeau supprimé'); load();
-}
-window.buy = buy; window.unbuy = unbuy; window.del = del;
 
-// ---------- Affichage ----------
 function render() {
-  const names = [...new Set(gifts.map(g => g.for_whom))].sort((a, b) => a.localeCompare(b, 'fr'));
-  if (filter !== 'Tous' && !names.includes(filter)) filter = 'Tous';
-  $('names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
-  $('tabs').innerHTML = ['Tous', ...names].map(n =>
-    `<button class="tab ${n === filter ? 'on' : ''}" data-n="${esc(n)}">${n === 'Tous' ? 'Tout le monde' : 'Pour ' + esc(n)}</button>`
-  ).join('');
-  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { filter = b.dataset.n; render(); });
-
-  const hide = $('hideBought').checked;
-  let list = gifts.filter(g => filter === 'Tous' || g.for_whom === filter);
-  const visibleBought = list.filter(g => g.bought_by && !same(g.for_whom, me)).length;
-  const others = list.filter(g => !same(g.for_whom, me)).length;
-  $('stats').textContent = others ? `${visibleBought} / ${others} déjà achetés` : '';
-  if (hide) list = list.filter(g => !g.bought_by || same(g.for_whom, me));
-
+  const total = gifts.length, done = gifts.filter(g => g.bought_by).length;
+  $('stats').textContent = total ? `${total} cadeau${total > 1 ? 'x' : ''} · ${done} déjà acheté${done > 1 ? 's' : ''}` : '';
+  let list = gifts;
+  if ($('hideBought').checked) list = list.filter(g => !g.bought_by);
   if (!list.length) {
-    $('grid').innerHTML = `<div class="empty">${gifts.length ? 'Rien à afficher ici.' : 'La liste est vide — colle un premier lien ci-dessus !'}</div>`;
+    $('grid').innerHTML = `<div class="empty">${total ? 'Tous les cadeaux ont été achetés 🎉' : 'La liste est encore vide.'}</div>`;
     return;
   }
-
   $('grid').innerHTML = list.map(g => {
-    const mine = same(g.for_whom, me);          // cadeau pour moi → surprise
-    const bought = !!g.bought_by && !mine;
-    const img = safeUrl(g.image), link = safeUrl(g.url);
     let action;
-    if (mine) action = `<div class="secret">🤫 C'est pour toi — surprise !</div>`;
-    else if (!g.bought_by) action = `<button class="btn red" onclick="buy('${g.id}')">Je l'achète</button>`;
+    if (!g.bought_by) action = `<button class="btn red" onclick="buy('${g.id}')">Je l'achète</button>`;
     else if (same(g.bought_by, me)) action = `<div class="bought">✓ Acheté par toi</div><button class="link" onclick="unbuy('${g.id}')">annuler mon achat</button>`;
     else action = `<div class="bought">✓ Acheté par ${esc(g.bought_by)}</div>`;
-
-    return `<article class="card ${bought ? 'is-bought' : ''}">
-      <${link ? `a href="${esc(link)}" target="_blank" rel="noopener"` : 'div'} class="img ${img ? '' : 'none'}" ${img ? `style="background-image:url('${esc(img).replace(/'/g, '%27')}')"` : ''}>
-        ${img ? '' : '🎁'}${filter === 'Tous' ? `<span class="tag">Pour ${esc(g.for_whom)}</span>` : ''}
-      </${link ? 'a' : 'div'}>
+    return `<article class="card ${g.bought_by ? 'is-bought' : ''}">
+      ${imageBlock(g)}
       <div class="body">
         <div class="title">${esc(g.title)}</div>
-        <div class="foot">
-          <span class="price">${esc(g.price || '')}</span>
-          ${link ? `<a class="meta" href="${esc(link)}" target="_blank" rel="noopener">Voir le site ↗</a>` : ''}
-        </div>
-        <div class="meta">Ajouté par ${esc(g.added_by || '?')}${same(g.added_by, me) || mine ? ` · <button class="link" style="font-size:12px" onclick="del('${g.id}')">supprimer</button>` : ''}</div>
+        <div class="foot"><span class="price">${esc(g.price || '')}</span>${siteLink(g)}</div>
         <div class="actions">${action}</div>
       </div>
     </article>`;
@@ -308,23 +104,15 @@ function render() {
 $('hideBought').onchange = render;
 
 async function load() {
-  const { data, error } = await db.from('gifts').select('*').order('created_at', { ascending: false });
-  if (error) { $('grid').innerHTML = `<div class="empty">Erreur de connexion à la base : ${esc(error.message)}</div>`; return; }
+  const { data, error } = await db.from('gifts').select('*').order('created_at', { ascending: true });
+  if (error) { $('grid').innerHTML = `<div class="empty">Erreur : ${esc(error.message)}</div>`; return; }
   gifts = data; render();
 }
 
-// ---------- Démarrage ----------
 (async () => {
   renderWho();
-  if (!me) askName();
-  try {
-    const cfg = await (await fetch('/api/config')).json();
-    if (!cfg.supabaseUrl || !cfg.supabaseKey) throw new Error('config');
-    db = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
-  } catch {
-    $('grid').innerHTML = `<div class="empty">Site pas encore configuré : ajoute SUPABASE_URL et SUPABASE_ANON_KEY dans Vercel (voir le README).</div>`;
-    return;
-  }
+  try { db = await connectDb(); }
+  catch { $('grid').innerHTML = `<div class="empty">Site pas encore configuré (voir le README).</div>`; return; }
   await load();
   db.channel('gifts').on('postgres_changes', { event: '*', schema: 'public', table: 'gifts' }, load).subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

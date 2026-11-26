@@ -1,39 +1,34 @@
 # 🎁 Liste de Noël
 
-Une liste de cadeaux partagée en famille :
-- on colle le lien d'un produit → le site récupère **l'image, le titre et le prix** ;
-- on choisit **pour qui** est le cadeau ;
-- tout le monde voit la liste et clique sur **« Je l'achète »** pour éviter les doublons ;
-- **mode surprise** : on ne voit pas si les cadeaux qui sont *pour soi* ont été achetés.
+Deux pages :
 
-## Contenu
+| Adresse | Pour qui | Ce qu'on y fait |
+|---|---|---|
+| `/` | Les invités | Voir les cadeaux, cliquer « Je l'achète » (leur prénom s'affiche) |
+| `/admin.html` | Toi (protégé par un code) | Ajouter / supprimer des cadeaux. Les achats sont cachés, sauf si tu coches « spoiler » |
 
-| Fichier | Rôle |
+## Variables d'environnement Vercel
+
+| Nom | Valeur |
 |---|---|
-| `index.html` | Le site |
-| `api/preview.js` | Fonction serveur qui lit la page produit (image, titre, prix) |
-| `api/config.js` | Fournit au site les clés Supabase (lues dans Vercel) |
-| `supabase.sql` | Crée la table de la liste |
+| `SUPABASE_URL` | `https://<identifiant>.supabase.co` |
+| `SUPABASE_ANON_KEY` | la clé **publishable** (`sb_publishable_…`) |
+| `SUPABASE_SECRET_KEY` | la clé **secret** (`sb_secret_…`), utilisée uniquement côté serveur |
+| `ADMIN_CODE` | le code de ton choix pour accéder à `/admin.html` |
 
-## Mise en ligne (≈ 10 min)
+Après avoir ajouté ou modifié une variable : **Redeploy**.
 
-### 1. Supabase (la base de données partagée)
-1. Sur https://supabase.com → **New project**.
-2. **SQL Editor** → **New query** → colle le contenu de `supabase.sql` → **Run**.
-3. **Project Settings → API** : note la **Project URL** et la clé **anon public**.
+## Base de données
+Dans Supabase → SQL Editor → colle `supabase.sql` → Run.
+Le script peut être relancé sans perdre les cadeaux.
 
-### 2. Vercel (l'hébergement)
-1. Mets ce dossier sur un dépôt GitHub (ou glisse-le avec `vercel` en ligne de commande).
-2. Sur https://vercel.com → **Add New → Project** → importe le dépôt. Pas de réglage de build à changer (« Other »).
-3. Dans **Settings → Environment Variables**, ajoute :
-   - `SUPABASE_URL` = la Project URL
-   - `SUPABASE_ANON_KEY` = la clé anon public
-4. **Redeploy**. C'est en ligne. Pour ton propre nom de domaine : **Settings → Domains**.
+## Ajouter des cadeaux
+1. **Coller un lien** dans la page de gestion → « Récupérer ».
+2. Si le site bloque (Carrefour, Cloudflare, Cdiscount…) : utiliser le **bouton favori « ➕ Ajouter à ma liste »**
+   (à glisser une fois dans la barre de favoris depuis la page de gestion). Sur la page du produit, un clic
+   sur ce favori ouvre la page de gestion avec titre, prix et image déjà remplis.
+3. Sinon, tout se remplit à la main.
 
-Envoie ensuite le lien à la famille : chacun entre son prénom à la première visite.
-
-## Bon à savoir
-- **Amazon et quelques gros sites bloquent parfois la lecture automatique.** Dans ce cas le formulaire s'ouvre quand même et on remplit le titre / prix / image à la main (clic droit sur l'image du produit → « Copier l'adresse de l'image »).
-- Si deux personnes cliquent « Je l'achète » en même temps, seule la première est retenue ; l'autre est prévenue.
-- La liste se met à jour en direct chez tout le monde.
-- Sécurité : il n'y a pas de mot de passe, toute personne qui a le lien peut modifier la liste. Ne le partage qu'avec la famille.
+## Sécurité
+- Les invités ne peuvent que lire la liste et marquer / démarquer un achat.
+- L'ajout et la suppression passent par le serveur avec le code `ADMIN_CODE` ; la clé secrète ne quitte jamais Vercel.
