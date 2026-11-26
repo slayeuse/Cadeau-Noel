@@ -47,19 +47,6 @@
     </div>
   </section>
 
-  <section class="panel">
-    <details id="bmBox">
-      <summary>🔖 Le site bloque (Carrefour, Cloudflare…) ? Utilise le bouton « Ajouter à ma liste »</summary>
-      <p class="hint" style="margin-top:12px">Ce bouton se met dans ta barre de favoris. Quand tu es sur la page d'un produit, tu cliques dessus : il lit l'image, le titre et le prix <b>directement dans ton navigateur</b>, donc aucun site ne peut le bloquer.</p>
-      <a class="bm" id="bm" href="#" onclick="event.preventDefault();toast('Glisse ce bouton dans ta barre de favoris');">➕ Ajouter à ma liste</a>
-      <ol>
-        <li>Affiche la barre de favoris (Chrome : <b>⌘ + Maj + B</b> · Safari : <b>⌘ + Maj + B</b>).</li>
-        <li><b>Glisse</b> le bouton doré ci-dessus dans cette barre.</li>
-        <li>Va sur la page d'un produit (Carrefour, Amazon…) et clique sur le favori « ➕ Ajouter à ma liste ».</li>
-        <li>Cette page s'ouvre avec les infos déjà remplies : il reste à cliquer « Ajouter à la liste ».</li>
-      </ol>
-    </details>
-  </section>
 
   <div class="bar">
     <h2 style="margin:0">Cadeaux dans la liste</h2>
@@ -108,16 +95,6 @@ $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('code
 $('codeDlg').addEventListener('cancel', e => e.preventDefault());
 
 // ---------- Formulaire ----------
-function fmtPrice(p, cur) {
-  p = String(p ?? '').trim();
-  if (!p) return '';
-  if (/^\d+([.,]\d+)?$/.test(p)) {
-    const n = parseFloat(p.replace(',', '.'));
-    try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: (cur || 'EUR').toUpperCase() }).format(n); }
-    catch { return n.toFixed(2).replace('.', ',') + ' €'; }
-  }
-  return p.replace(/\s+/g, ' ');
-}
 function showPreview(d = {}) {
   $('fTitle').value = d.title || '';
   $('fPrice').value = d.price || '';
@@ -143,8 +120,7 @@ $('fetchBtn').onclick = async () => {
     const r = await fetch('/api/preview?url=' + encodeURIComponent(url));
     const d = await r.json();
     if (d.blocked || !r.ok) {
-      $('msg').innerHTML = "Ce site bloque la lecture automatique. Remplis à la main, ou utilise le bouton <b>« Ajouter à ma liste »</b> ci-dessous 👇";
-      $('bmBox').open = true;
+      $('msg').textContent = "Ce site bloque la lecture automatique, remplis les infos à la main.";
     } else if (!d.price || !d.image) {
       $('msg').textContent = "Certaines infos n'ont pas été trouvées, complète-les si besoin.";
     }
@@ -177,59 +153,6 @@ async function del(id) {
   catch (e) { if (e.message !== 'code') toast('Erreur : ' + e.message); }
 }
 
-// ---------- Bouton favori (bookmarklet) ----------
-// Ce code s'exécute sur la page du produit, dans le navigateur de l'utilisateur.
-function bookmarklet() {
-  var q = function (s) { return document.querySelector(s); };
-  var m = function (n) {
-    var e = q('meta[property="' + n + '"]') || q('meta[name="' + n + '"]') || q('meta[itemprop="' + n + '"]');
-    return e ? e.getAttribute('content') : null;
-  };
-  var find = function (o) {
-    if (!o || typeof o !== 'object') return null;
-    if (Array.isArray(o)) { for (var k = 0; k < o.length; k++) { var r = find(o[k]); if (r) return r; } return null; }
-    var ty = [].concat(o['@type'] || []);
-    if (ty.some(function (x) { return /product/i.test(x); })) return o;
-    return find(o['@graph']) || find(o.mainEntity) || find(o.itemListElement) || find(o.item);
-  };
-  var t, i, p, c;
-  document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
-    if (t) return;
-    try {
-      var P = find(JSON.parse(s.textContent));
-      if (P) {
-        t = P.name;
-        var im = [].concat(P.image || [])[0]; i = im && (im.url || im);
-        var o = [].concat(P.offers || [])[0] || {};
-        p = o.price != null ? o.price : (o.lowPrice != null ? o.lowPrice : (o.priceSpecification || {}).price);
-        c = o.priceCurrency;
-      }
-    } catch (e) {}
-  });
-  t = t || m('og:title') || (q('#productTitle') || {}).textContent || (q('h1') || {}).textContent || document.title;
-  i = i || m('og:image') || m('twitter:image') || (q('#landingImage') || {}).src;
-  if (p == null) { p = m('product:price:amount') || m('og:price:amount') || m('price'); c = c || m('product:price:currency') || m('og:price:currency') || m('priceCurrency'); }
-  if (p == null) { var e = q('.a-price .a-offscreen') || q('[itemprop=price]') || q('[data-testid*=price]') || q('[class*=product-price]') || q('[class*=Price]'); if (e) p = e.getAttribute('content') || e.textContent; }
-  try { if (i) i = new URL(i, location.href).href; } catch (e) {}
-  var d = { url: location.href.split('#')[0], title: String(t || '').replace(/\s+/g, ' ').trim().slice(0, 300), image: i || '', price: p == null ? '' : String(p).replace(/\s+/g, ' ').trim().slice(0, 40), currency: c || '' };
-  window.open('__ORIGIN__/admin.html#add=' + encodeURIComponent(JSON.stringify(d)), '_blank');
-}
-$('bm').href = 'javascript:' + encodeURIComponent('(' + bookmarklet.toString().replace('__ORIGIN__', location.origin) + ')()');
-
-function readHash() {
-  const m = location.hash.match(/^#add=(.+)$/);
-  if (!m) return;
-  try {
-    const d = JSON.parse(decodeURIComponent(m[1]));
-    $('url').value = safeUrl(d.url);
-    showPreview({ title: d.title, image: safeUrl(d.image), price: fmtPrice(d.price, d.currency) });
-    $('msg').textContent = d.price ? '' : "Prix non trouvé, ajoute-le à la main.";
-    history.replaceState(null, '', location.pathname);
-    window.scrollTo(0, 0);
-  } catch {}
-}
-window.addEventListener('hashchange', readHash);
-
 // ---------- Liste ----------
 function render() {
   const spoil = $('spoil').checked;
@@ -259,7 +182,6 @@ $('copyLink').onclick = async () => {
 };
 
 (async () => {
-  readHash();
   if (!code) askCode();
   else api('check').catch(() => {});
   try { db = await connectDb(); }

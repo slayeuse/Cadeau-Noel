@@ -38,9 +38,6 @@ input:focus{outline:2px solid var(--fir-2);outline-offset:1px;border-color:trans
 .preview label{font-size:13px;color:var(--muted);display:grid;gap:4px}
 .msg{font-size:14px;color:var(--berry);margin-top:8px;min-height:1em}
 .hint{font-size:14px;color:var(--muted);line-height:1.5;margin:0}
-.bm{display:inline-block;background:var(--gold);color:#fff;font-weight:700;padding:10px 16px;border-radius:999px;text-decoration:none;cursor:grab;margin:10px 0}
-details summary{cursor:pointer;font-weight:700}
-details ol{color:var(--muted);font-size:14px;line-height:1.6;padding-left:20px}
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:28px 0 16px}
 .toggle{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer}

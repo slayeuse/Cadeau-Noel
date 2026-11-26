@@ -24,10 +24,7 @@ Le script peut être relancé sans perdre les cadeaux.
 
 ## Ajouter des cadeaux
 1. **Coller un lien** dans la page de gestion → « Récupérer ».
-2. Si le site bloque (Carrefour, Cloudflare, Cdiscount…) : utiliser le **bouton favori « ➕ Ajouter à ma liste »**
-   (à glisser une fois dans la barre de favoris depuis la page de gestion). Sur la page du produit, un clic
-   sur ce favori ouvre la page de gestion avec titre, prix et image déjà remplis.
-3. Sinon, tout se remplit à la main.
+2. Si le site bloque la lecture automatique, le formulaire s'ouvre quand même et on remplit à la main.
 
 ## Sécurité
 - Les invités ne peuvent que lire la liste et marquer / démarquer un achat.
