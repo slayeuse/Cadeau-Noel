@@ -1,31 +1,18 @@
 # 🎁 Liste de Noël
 
-Deux pages :
+Une seule page pour toute la famille :
+- chacun entre son prénom et **ajoute ses envies** à sa liste (en collant un lien : image, titre et prix sont récupérés) ;
+- chacun voit **la liste des autres** (un onglet par personne) et clique « Je l'offre » pour éviter les doublons ;
+- **surprise** : sur sa propre liste, on ne voit pas ce qui a été pris.
 
-| Adresse | Pour qui | Ce qu'on y fait |
-|---|---|---|
-| `/` | Les invités | Voir les cadeaux, cliquer « Je l'achète » (leur prénom s'affiche) |
-| `/admin.html` | Toi (protégé par un code) | Ajouter / supprimer des cadeaux. Les achats sont cachés, sauf si tu coches « spoiler » |
+## Mise en ligne
+1. **Supabase** → SQL Editor → colle `supabase.sql` → Run.
+2. **Vercel** → variables d'environnement :
+   - `SUPABASE_URL` = `https://<identifiant>.supabase.co`
+   - `SUPABASE_ANON_KEY` = la clé **publishable** (`sb_publishable_…`)
+3. **Redeploy**, puis envoie le lien à la famille.
 
-## Variables d'environnement Vercel
-
-| Nom | Valeur |
-|---|---|
-| `SUPABASE_URL` | `https://<identifiant>.supabase.co` |
-| `SUPABASE_ANON_KEY` | la clé **publishable** (`sb_publishable_…`) |
-| `SUPABASE_SECRET_KEY` | la clé **secret** (`sb_secret_…`), utilisée uniquement côté serveur |
-| `ADMIN_CODE` | le code de ton choix pour accéder à `/admin.html` |
-
-Après avoir ajouté ou modifié une variable : **Redeploy**.
-
-## Base de données
-Dans Supabase → SQL Editor → colle `supabase.sql` → Run.
-Le script peut être relancé sans perdre les cadeaux.
-
-## Ajouter des cadeaux
-1. **Coller un lien** dans la page de gestion → « Récupérer ».
-2. Si le site bloque la lecture automatique, le formulaire s'ouvre quand même et on remplit à la main.
-
-## Sécurité
-- Les invités ne peuvent que lire la liste et marquer / démarquer un achat.
-- L'ajout et la suppression passent par le serveur avec le code `ADMIN_CODE` ; la clé secrète ne quitte jamais Vercel.
+## Bon à savoir
+- La liste est liée au **prénom** : il faut taper le même sur le téléphone et l'ordinateur.
+- Certains sites bloquent la lecture automatique : on remplit alors à la main.
+- Pas de mot de passe : ne partage le lien qu'avec la famille.

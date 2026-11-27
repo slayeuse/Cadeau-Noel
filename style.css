@@ -68,3 +68,10 @@ dialog input{margin-bottom:12px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;transition:transform .25s,opacity .25s;z-index:10;font-size:14px;opacity:0;pointer-events:none}
 .toast.on{transform:translateX(-50%) translateY(0);opacity:1}
 @media (max-width:560px){.preview.on{grid-template-columns:1fr}.preview .ph{width:100%;height:180px}}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:28px 0 16px}
+.tab{font:inherit;font-size:15px;font-weight:500;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--ink)}
+.tab small{opacity:.6;margin-left:4px}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab.me{border-color:var(--gold)}
+.tab.me.on{background:var(--gold);border-color:var(--gold)}
+.secret{width:100%;background:#fbf3e2;border:1px solid #efdcb4;color:#8a6420;font-size:13px;padding:10px 12px;border-radius:10px;text-align:center}

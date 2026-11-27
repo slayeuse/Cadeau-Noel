@@ -16,82 +16,187 @@
   <div class="wrap top">
     <div>
       <h1>Liste de Noël <span>✦</span></h1>
-      <p class="sub">Choisis un cadeau et clique sur « Je l'achète » pour éviter les doublons.</p>
+      <p class="sub">Ajoute tes envies, et choisis quoi offrir aux autres sans faire de doublon.</p>
     </div>
     <div class="who" id="who"></div>
   </div>
 </header>
 
 <main class="wrap">
-  <div class="bar" style="margin-top:56px">
+  <section class="panel">
+    <h2>Ajouter un cadeau à ma liste</h2>
+    <div class="row">
+      <input class="grow" id="url" type="url" placeholder="Colle le lien d'un produit (Amazon, Fnac, Decathlon…)">
+      <button class="btn" id="fetchBtn">Récupérer</button>
+    </div>
+    <div style="margin-top:8px"><button class="link" id="manualBtn">ou ajouter sans lien</button></div>
+    <div class="msg" id="msg"></div>
+
+    <div class="preview" id="preview">
+      <div class="ph" id="ph"></div>
+      <div class="fields">
+        <label>Nom du cadeau<input id="fTitle"></label>
+        <label>Prix<input id="fPrice" placeholder="ex. 29,99 €"></label>
+        <label>Lien de l'image <span style="font-weight:400">(clic droit sur la photo du produit → « Copier l'adresse de l'image »)</span><input id="fImage" placeholder="https://…"></label>
+        <div class="row">
+          <button class="btn red" id="addBtn">Ajouter à ma liste</button>
+          <button class="btn ghost" id="cancelBtn">Annuler</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <div class="bar" style="margin-top:0">
     <span class="stats" id="stats"></span>
-    <label class="toggle"><input type="checkbox" id="hideBought"> Masquer les cadeaux déjà achetés</label>
+    <label class="toggle" id="hideWrap"><input type="checkbox" id="hideBought"> Masquer les cadeaux déjà achetés</label>
   </div>
   <section class="grid" id="grid"><div class="empty">Chargement…</div></section>
 </main>
 
 <dialog id="nameDlg">
   <h2>Qui es-tu ? 🎄</h2>
-  <p>Ton prénom s'affiche sur les cadeaux que tu achètes, pour que les autres sachent qu'ils sont pris.</p>
+  <p>Ton prénom sert à créer ta liste et à montrer aux autres quels cadeaux tu as pris. Utilise toujours le même sur tous tes appareils.</p>
   <input id="nameInput" placeholder="Ton prénom" autocomplete="given-name">
   <button class="btn" id="nameOk" style="width:100%">C'est parti</button>
 </dialog>
 <div class="toast" id="toast"></div>
 
 <script>
-let db, gifts = [], me = '', pending = null;
+let db, gifts = [], me = '', tab = 'me';
 try { me = localStorage.getItem('noel-name') || ''; } catch {}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-function askName(then) {
-  pending = then || null;
+// ---------- Prénom ----------
+function askName() {
   $('nameInput').value = me;
   $('nameDlg').showModal(); $('nameInput').focus();
 }
 $('nameOk').onclick = () => {
   const v = $('nameInput').value.trim();
   if (!v) return;
-  me = v.charAt(0).toUpperCase() + v.slice(1);
+  me = cap(v);
   try { localStorage.setItem('noel-name', me); } catch {}
   $('nameDlg').close(); renderWho(); render();
-  if (pending) { const f = pending; pending = null; f(); }
 };
 $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('nameOk').click(); });
-
+$('nameDlg').addEventListener('cancel', e => { if (!me) e.preventDefault(); });
 function renderWho() {
   $('who').innerHTML = me ? `Bonjour <b>${esc(me)}</b><button id="chg">changer</button>` : '';
-  if (me) $('chg').onclick = () => askName();
+  if (me) $('chg').onclick = askName;
 }
 
+// ---------- Ajout ----------
+function showPreview(d = {}) {
+  $('fTitle').value = d.title || '';
+  $('fPrice').value = d.price || '';
+  $('fImage').value = d.image || '';
+  updatePh();
+  $('preview').classList.add('on');
+  $(d.title ? (d.price ? 'addBtn' : 'fPrice') : 'fTitle').focus();
+}
+function updatePh() {
+  const u = safeUrl($('fImage').value.trim());
+  $('ph').style.backgroundImage = u ? `url("${u.replace(/"/g, '%22')}")` : '';
+}
+$('fImage').addEventListener('input', updatePh);
+function resetAdd() { $('preview').classList.remove('on'); $('url').value = ''; $('msg').textContent = ''; }
+$('cancelBtn').onclick = resetAdd;
+$('manualBtn').onclick = () => { $('msg').textContent = ''; showPreview(); };
+
+$('fetchBtn').onclick = async () => {
+  const url = $('url').value.trim();
+  if (!/^https?:\/\//i.test(url)) { $('msg').textContent = 'Colle un lien qui commence par http(s)://'; return; }
+  $('fetchBtn').disabled = true; $('fetchBtn').textContent = 'Lecture…'; $('msg').textContent = '';
+  try {
+    const r = await fetch('/api/preview?url=' + encodeURIComponent(url));
+    const d = await r.json();
+    if (d.blocked || !r.ok) $('msg').textContent = 'Ce site bloque la lecture automatique, remplis les infos à la main.';
+    else if (!d.price || !d.image) $('msg').textContent = "Certaines infos n'ont pas été trouvées, complète-les si besoin.";
+    showPreview(d.blocked ? {} : d);
+  } catch {
+    $('msg').textContent = 'Le site ne répond pas, remplis les infos à la main.'; showPreview();
+  }
+  $('fetchBtn').disabled = false; $('fetchBtn').textContent = 'Récupérer';
+};
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('fetchBtn').click(); });
+
+$('addBtn').onclick = async () => {
+  if (!me) return askName();
+  const title = $('fTitle').value.trim();
+  if (!title) { $('msg').textContent = 'Il faut au moins un nom de cadeau.'; return; }
+  $('addBtn').disabled = true;
+  const { error } = await db.from('gifts').insert({
+    owner: me, title,
+    price: $('fPrice').value.trim() || null,
+    url: safeUrl($('url').value.trim()) || null,
+    image: safeUrl($('fImage').value.trim()) || null,
+  });
+  $('addBtn').disabled = false;
+  if (error) { $('msg').textContent = 'Erreur : ' + error.message; return; }
+  resetAdd(); tab = 'me'; toast('Ajouté à ta liste 🎁'); load();
+};
+
+// ---------- Actions ----------
 async function buy(id) {
-  if (!me) return askName(() => buy(id));     // prénom demandé seulement au 1er achat
+  if (!me) return askName();
   const { data, error } = await db.from('gifts')
     .update({ bought_by: me, bought_at: new Date().toISOString() })
     .eq('id', id).is('bought_by', null).select();
   if (error) return toast('Erreur : ' + error.message);
-  toast(data.length ? 'Noté, c\'est toi qui l\'achètes ✓' : "Trop tard, quelqu'un vient de l'acheter !");
+  toast(data.length ? 'Noté, c\'est toi qui l\'offres ✓' : "Trop tard, quelqu'un vient de le prendre !");
   load();
 }
 async function unbuy(id) {
-  if (!confirm('Annuler ton achat ? Le cadeau redeviendra disponible.')) return;
+  if (!confirm('Annuler ? Le cadeau redeviendra disponible pour les autres.')) return;
   await db.from('gifts').update({ bought_by: null, bought_at: null }).eq('id', id);
   toast('Achat annulé'); load();
 }
+async function del(id) {
+  if (!confirm('Retirer ce cadeau de ta liste ?')) return;
+  await db.from('gifts').delete().eq('id', id);
+  toast('Cadeau retiré'); load();
+}
 
+// ---------- Affichage ----------
 function render() {
-  const total = gifts.length, done = gifts.filter(g => g.bought_by).length;
-  $('stats').textContent = total ? `${total} cadeau${total > 1 ? 'x' : ''} · ${done} déjà acheté${done > 1 ? 's' : ''}` : '';
-  let list = gifts;
-  if ($('hideBought').checked) list = list.filter(g => !g.bought_by);
+  const people = [...new Set(gifts.map(g => g.owner).filter(o => o && !same(o, me)))]
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  if (tab !== 'me' && !people.includes(tab)) tab = 'me';
+  const count = n => gifts.filter(g => same(g.owner, n)).length;
+
+  $('tabs').innerHTML =
+    `<button class="tab me ${tab === 'me' ? 'on' : ''}" data-t="me">⭐ Ma liste <small>${me ? count(me) : 0}</small></button>` +
+    people.map(p => `<button class="tab ${tab === p ? 'on' : ''}" data-t="${esc(p)}">${esc(p)} <small>${count(p)}</small></button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+
+  const mine = tab === 'me';
+  $('hideWrap').style.display = mine ? 'none' : '';
+  let list = gifts.filter(g => same(g.owner, mine ? me : tab));
+
+  if (mine) {
+    $('stats').textContent = list.length ? '🤫 Surprise : tu ne vois pas lesquels ont été achetés.' : '';
+  } else {
+    const done = list.filter(g => g.bought_by).length;
+    $('stats').textContent = list.length ? `${done} / ${list.length} déjà pris` : '';
+    if ($('hideBought').checked) list = list.filter(g => !g.bought_by);
+  }
+
   if (!list.length) {
-    $('grid').innerHTML = `<div class="empty">${total ? 'Tous les cadeaux ont été achetés 🎉' : 'La liste est encore vide.'}</div>`;
+    $('grid').innerHTML = `<div class="empty">${
+      mine ? 'Ta liste est vide — colle le lien d\'un cadeau qui te ferait plaisir ci-dessus !'
+           : 'Tous les cadeaux de ' + esc(tab) + ' sont déjà pris 🎉'}</div>`;
     return;
   }
+
   $('grid').innerHTML = list.map(g => {
     let action;
-    if (!g.bought_by) action = `<button class="btn red" onclick="buy('${g.id}')">Je l'achète</button>`;
-    else if (same(g.bought_by, me)) action = `<div class="bought">✓ Acheté par toi</div><button class="link" onclick="unbuy('${g.id}')">annuler mon achat</button>`;
-    else action = `<div class="bought">✓ Acheté par ${esc(g.bought_by)}</div>`;
-    return `<article class="card ${g.bought_by ? 'is-bought' : ''}">
+    if (mine) action = `<button class="link" onclick="del('${g.id}')">Retirer de ma liste</button>`;
+    else if (!g.bought_by) action = `<button class="btn red" onclick="buy('${g.id}')">Je l'offre</button>`;
+    else if (same(g.bought_by, me)) action = `<div class="bought">✓ C'est toi qui l'offres</div><button class="link" onclick="unbuy('${g.id}')">annuler</button>`;
+    else action = `<div class="bought">✓ Pris par ${esc(g.bought_by)}</div>`;
+    const greyed = !mine && g.bought_by;
+    return `<article class="card ${greyed ? 'is-bought' : ''}">
       ${imageBlock(g)}
       <div class="body">
         <div class="title">${esc(g.title)}</div>
@@ -111,6 +216,7 @@ async function load() {
 
 (async () => {
   renderWho();
+  if (!me) askName();
   try { db = await connectDb(); }
   catch { $('grid').innerHTML = `<div class="empty">Site pas encore configuré (voir le README).</div>`; return; }
   await load();
