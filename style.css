@@ -75,3 +75,4 @@ dialog input{margin-bottom:12px}
 .tab.me{border-color:var(--gold)}
 .tab.me.on{background:var(--gold);border-color:var(--gold)}
 .secret{width:100%;background:#fbf3e2;border:1px solid #efdcb4;color:#8a6420;font-size:13px;padding:10px 12px;border-radius:10px;text-align:center}
+.who:empty{display:none}

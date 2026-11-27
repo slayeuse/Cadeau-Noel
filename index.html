@@ -54,36 +54,73 @@
   <section class="grid" id="grid"><div class="empty">Chargement…</div></section>
 </main>
 
-<dialog id="nameDlg">
-  <h2>Qui es-tu ? 🎄</h2>
-  <p>Ton prénom sert à créer ta liste et à montrer aux autres quels cadeaux tu as pris. Utilise toujours le même sur tous tes appareils.</p>
-  <input id="nameInput" placeholder="Ton prénom" autocomplete="given-name">
-  <button class="btn" id="nameOk" style="width:100%">C'est parti</button>
+<dialog id="authDlg">
+  <h2 id="authTitle">Connexion 🎄</h2>
+  <p id="authSub">Entre ton prénom et ton code à 4 chiffres.</p>
+  <input id="aName" placeholder="Ton prénom" autocomplete="username">
+  <input id="aPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code à 4 chiffres" autocomplete="current-password">
+  <div class="msg" id="aMsg"></div>
+  <button class="btn" id="aOk" style="width:100%">Se connecter</button>
+  <p style="margin:14px 0 0;text-align:center"><button class="link" id="aSwitch">Première visite ? Créer mon compte</button></p>
 </dialog>
 <div class="toast" id="toast"></div>
 
 <script>
-let db, gifts = [], me = '', tab = 'me';
-try { me = localStorage.getItem('noel-name') || ''; } catch {}
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+let db, gifts = [], me = '', token = '', tab = 'me', signup = false;
+try { token = localStorage.getItem('noel-token') || ''; } catch {}
 
-// ---------- Prénom ----------
-function askName() {
-  $('nameInput').value = me;
-  $('nameDlg').showModal(); $('nameInput').focus();
+// ---------- Compte ----------
+async function rpc(fn, args) {
+  const { data, error } = await db.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  if (data && data.error) {
+    if (/Session expirée/.test(data.error)) logout();
+    throw new Error(data.error);
+  }
+  return data;
 }
-$('nameOk').onclick = () => {
-  const v = $('nameInput').value.trim();
-  if (!v) return;
-  me = cap(v);
-  try { localStorage.setItem('noel-name', me); } catch {}
-  $('nameDlg').close(); renderWho(); render();
+function setMode(isSignup) {
+  signup = isSignup;
+  $('authTitle').textContent = signup ? 'Créer mon compte 🎁' : 'Connexion 🎄';
+  $('authSub').textContent = signup
+    ? 'Choisis ton prénom et un code à 4 chiffres. Retiens-le : il te servira sur tous tes appareils.'
+    : 'Entre ton prénom et ton code à 4 chiffres.';
+  $('aOk').textContent = signup ? 'Créer mon compte' : 'Se connecter';
+  $('aSwitch').textContent = signup ? 'Déjà un compte ? Se connecter' : 'Première visite ? Créer mon compte';
+  $('aPin').autocomplete = signup ? 'new-password' : 'current-password';
+  $('aMsg').textContent = '';
+}
+function showAuth() {
+  setMode(false); $('aPin').value = '';
+  if (!$('authDlg').open) $('authDlg').showModal();
+  $('aName').focus();
+}
+$('aSwitch').onclick = () => setMode(!signup);
+$('aPin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+['aName', 'aPin'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('aOk').click(); }));
+$('authDlg').addEventListener('cancel', e => e.preventDefault());
+$('aOk').onclick = async () => {
+  const name = $('aName').value.trim(), pin = $('aPin').value;
+  if (!name) return $('aMsg').textContent = 'Entre ton prénom.';
+  if (!/^\d{4}$/.test(pin)) return $('aMsg').textContent = 'Le code doit faire 4 chiffres.';
+  $('aOk').disabled = true;
+  try {
+    const d = await rpc(signup ? 'noel_register' : 'noel_login', { p_name: name, p_pin: pin });
+    me = d.name; token = d.token;
+    try { localStorage.setItem('noel-token', token); localStorage.setItem('noel-name', me); } catch {}
+    $('authDlg').close(); renderWho(); render();
+    toast(signup ? `Bienvenue ${me} ! Ajoute tes premières envies 🎁` : `Bonjour ${me} 👋`);
+  } catch (e) { $('aMsg').textContent = e.message; }
+  $('aOk').disabled = false;
 };
-$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('nameOk').click(); });
-$('nameDlg').addEventListener('cancel', e => { if (!me) e.preventDefault(); });
+function logout() {
+  me = ''; token = '';
+  try { localStorage.removeItem('noel-token'); localStorage.removeItem('noel-name'); } catch {}
+  renderWho(); render(); showAuth();
+}
 function renderWho() {
-  $('who').innerHTML = me ? `Bonjour <b>${esc(me)}</b><button id="chg">changer</button>` : '';
-  if (me) $('chg').onclick = askName;
+  $('who').innerHTML = me ? `Bonjour <b>${esc(me)}</b><button id="out">se déconnecter</button>` : '';
+  if (me) $('out').onclick = () => { if (confirm('Se déconnecter de cet appareil ?')) logout(); };
 }
 
 // ---------- Ajout ----------
@@ -122,44 +159,34 @@ $('fetchBtn').onclick = async () => {
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('fetchBtn').click(); });
 
 $('addBtn').onclick = async () => {
-  if (!me) return askName();
   const title = $('fTitle').value.trim();
   if (!title) { $('msg').textContent = 'Il faut au moins un nom de cadeau.'; return; }
   $('addBtn').disabled = true;
-  const { error } = await db.from('gifts').insert({
-    owner: me, title,
-    price: $('fPrice').value.trim() || null,
-    url: safeUrl($('url').value.trim()) || null,
-    image: safeUrl($('fImage').value.trim()) || null,
-  });
+  try {
+    await rpc('noel_add_gift', {
+      p_token: token, p_title: title,
+      p_price: $('fPrice').value.trim(),
+      p_url: safeUrl($('url').value.trim()),
+      p_image: safeUrl($('fImage').value.trim()),
+    });
+    resetAdd(); tab = 'me'; toast('Ajouté à ta liste 🎁'); load();
+  } catch (e) { $('msg').textContent = 'Erreur : ' + e.message; }
   $('addBtn').disabled = false;
-  if (error) { $('msg').textContent = 'Erreur : ' + error.message; return; }
-  resetAdd(); tab = 'me'; toast('Ajouté à ta liste 🎁'); load();
 };
 
 // ---------- Actions ----------
-async function buy(id) {
-  if (!me) return askName();
-  const { data, error } = await db.from('gifts')
-    .update({ bought_by: me, bought_at: new Date().toISOString() })
-    .eq('id', id).is('bought_by', null).select();
-  if (error) return toast('Erreur : ' + error.message);
-  toast(data.length ? 'Noté, c\'est toi qui l\'offres ✓' : "Trop tard, quelqu'un vient de le prendre !");
+async function act(fn, id, okMsg) {
+  try { await rpc(fn, { p_token: token, p_id: id }); toast(okMsg); }
+  catch (e) { toast(e.message); }
   load();
 }
-async function unbuy(id) {
-  if (!confirm('Annuler ? Le cadeau redeviendra disponible pour les autres.')) return;
-  await db.from('gifts').update({ bought_by: null, bought_at: null }).eq('id', id);
-  toast('Achat annulé'); load();
-}
-async function del(id) {
-  if (!confirm('Retirer ce cadeau de ta liste ?')) return;
-  await db.from('gifts').delete().eq('id', id);
-  toast('Cadeau retiré'); load();
-}
+const buy = id => act('noel_buy', id, 'Noté, c\'est toi qui l\'offres ✓');
+const unbuy = id => confirm('Annuler ? Le cadeau redeviendra disponible pour les autres.') && act('noel_unbuy', id, 'Achat annulé');
+const del = id => confirm('Retirer ce cadeau de ta liste ?') && act('noel_delete_gift', id, 'Cadeau retiré');
 
 // ---------- Affichage ----------
 function render() {
+  if (!me) { $('tabs').innerHTML = ''; $('stats').textContent = ''; $('hideWrap').style.display = 'none'; $('grid').innerHTML = ''; return; }
   const people = [...new Set(gifts.map(g => g.owner).filter(o => o && !same(o, me)))]
     .sort((a, b) => a.localeCompare(b, 'fr'));
   if (tab !== 'me' && !people.includes(tab)) tab = 'me';
@@ -215,10 +242,13 @@ async function load() {
 }
 
 (async () => {
-  renderWho();
-  if (!me) askName();
   try { db = await connectDb(); }
   catch { $('grid').innerHTML = `<div class="empty">Site pas encore configuré (voir le README).</div>`; return; }
+  if (token) {
+    try { const { data } = await db.rpc('noel_me', { p_token: token }); me = data || ''; } catch {}
+  }
+  renderWho();
+  if (!me) { token = ''; showAuth(); }
   await load();
   db.channel('gifts').on('postgres_changes', { event: '*', schema: 'public', table: 'gifts' }, load).subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
